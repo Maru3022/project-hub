@@ -137,7 +137,7 @@ score = 0.35·social + 0.25·collaborative + 0.20·content + 0.15·trending + 0.
 Веса вынесены в конфиг (`recommendation.feed.weights.*`) — ранжирование можно A/B-тестировать без пересборки. Поверх есть freshness-decay (`exp(-λ·ageHours)`) и diversity guard (не больше двух постов одного автора на страницу).
 
 ### Безопасность на границе системы
-JWT-аутентификация и валидация токена живут на уровне API Gateway (`GlobalFilter`), а не размазаны по каждому сервису — единая точка контроля доступа. Дальше внутри периметра сервисы доверяют Gateway и общаются между собой по Kafka/internal-сети.
+API Gateway проверяет JWT на внешней границе, но не должен быть единственной границей авторизации: внутренние сервисы должны проверять права на свои операции и объекты, а их endpoints — быть недоступными из внешней сети. Не доверяйте пользовательским `X-User-Id`, `X-Roles` и похожим заголовкам как доказательству личности; identity-контекст должен поступать только от проверенного доверенного компонента или через аутентифицированное взаимодействие сервисов.
 
 ### Отказоустойчивость
 Circuit breaker (Resilience4j) на Gateway с fallback-контроллером — при падении одного сервиса остальная система не ложится каскадом. Eureka развернута в peer-кластере из двух нод для исключения единой точки отказа в Service Discovery.
@@ -215,7 +215,7 @@ cd Recommendation-Service && docker compose -f docker-compose.yml -f docker-comp
 - Eureka Dashboard — `http://localhost:8761`
 - API Gateway health — `http://localhost:8075/actuator/health`
 - Swagger UI бизнес-сервисов — `http://localhost:<port>/swagger-ui/index.html`
-- Grafana (Recommendation Service) — `http://localhost:3000` (`admin`/`admin`)
+- Grafana (Recommendation Service) — `http://localhost:3000`. Учётные данные локальной Grafana — только для изолированной разработки; не используйте известные значения по умолчанию в общей или production-среде. Перед внешним доступом задайте уникальный пароль через secret manager и ограничьте доступ к management-интерфейсу.
 
 > Production-деплой каждого сервиса описан в его собственном `k8s/` каталоге и `DEPLOYMENT.md`.
 
