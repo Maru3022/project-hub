@@ -64,13 +64,13 @@ Kafka используется для событийного взаимодей�
 
 Эти изменения подготавливают и валидируют конфигурацию. Рендеринг Kubernetes-манифестов и CI-проверка **не доказывают** отказоустойчивость реального многонодового кластера. Проверка физически независимых узлов и failure domains не заявляется.
 
-## Elasticsearch: отдельный dependency alignment blocker
+## Elasticsearch: частичное обновление уже есть в PR
 
-В локальных Compose-конфигурациях сейчас закреплён Elasticsearch `8.12.0`. В default branch Recommendation-Service и Training-Nutrition используется Spring Boot 3.4.2 / Spring Data train 2024.0; официальная таблица Spring Data указывает для этой линии Elasticsearch 8.13.4. Для Elasticsearch 9.2.2 нужна линия Spring Data 2025.1 (Spring Framework 7 / Spring Boot 4).
+В default branch `fitflow-local` и в standalone Compose Recommendation-Service ещё закреплён Elasticsearch `8.12.0`. Однако это уже исправлено в интеграционной ветке [fitflow-local PR #19](https://github.com/Maru3022/fitflow-local/pull/19): её root Compose и `compose.eureka-e2e.yaml` используют Elasticsearch `9.2.5`, а `runtime-manifest.json` фиксирует совместимые Spring Boot 4 / Spring Cloud 2025.1.5 revisions сервисов. Изолированный runtime E2E [run #49223791586](https://github.com/Maru3022/fitflow-local/actions/runs/49223791586) прошёл успешно с этим образом для покрытого набора сервисов.
 
-Поэтому обновление только Docker image до Elasticsearch 9 **не считается безопасным исправлением**. Сначала нужно согласованно завершить Boot 4 migration для обоих сервисов, затем обновить оба Compose-конфига и прогнать реальный индекс/search/vector-search E2E. Ветки миграции и security PR пока не дают основания считать этот переход завершённым.
+Остаётся выровнять standalone `Recommendation-Service/docker-compose.yml`, который на ветке dependency remediation всё ещё указывает `8.12.0`, и отдельно доказать runtime-интеграцию Nutrition/Notification/Saga: текущий Eureka runtime E2E их не поднимает, хотя dependency-convergence job анализирует их зависимости.
 
-Ссылки: [Spring Data Elasticsearch compatibility matrix](https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html), [Recommendation-Service Boot 4 migration PR](https://github.com/Maru3022/Recommendation-Service/pull/7), [Training-Nutrition dependency remediation PR](https://github.com/Maru3022/Training-Nutrition/pull/5).
+Официальная матрица Spring Data указывает Elasticsearch 9.2.2 для release train 2025.1; FitFlow E2E использует более новый patch `9.2.5`. Поэтому не нужно создавать ещё один дублирующий bump в fitflow-local — нужно завершить согласование standalone Compose и расширить runtime-покрытие. [Spring Data compatibility matrix](https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html).
 
 Локальная инфраструктура также пока не является единым runtime-профилем для всех расширенных сценариев: корневой `fitflow-local/compose.yaml` поднимает базовые зависимости и восемь приложений, но не содержит Temporal Server. Prometheus/Grafana/Loki находятся в отдельном Recommendation observability Compose overlay, а не в корневом Compose. Поэтому Temporal orchestration и единый observability stack требуют отдельного запуска/интеграции и не должны считаться доступными после одного `docker compose up`.
 
