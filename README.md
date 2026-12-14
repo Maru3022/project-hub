@@ -64,6 +64,14 @@ Kafka используется для событийного взаимодей�
 
 Эти изменения подготавливают и валидируют конфигурацию. Рендеринг Kubernetes-манифестов и CI-проверка **не доказывают** отказоустойчивость реального многонодового кластера. Проверка физически независимых узлов и failure domains не заявляется.
 
+## Elasticsearch: отдельный dependency alignment blocker
+
+В локальных Compose-конфигурациях сейчас закреплён Elasticsearch `8.12.0`. В default branch Recommendation-Service и Training-Nutrition используется Spring Boot 3.4.2 / Spring Data train 2024.0; официальная таблица Spring Data указывает для этой линии Elasticsearch 8.13.4. Для Elasticsearch 9.2.2 нужна линия Spring Data 2025.1 (Spring Framework 7 / Spring Boot 4).
+
+Поэтому обновление только Docker image до Elasticsearch 9 **не считается безопасным исправлением**. Сначала нужно согласованно завершить Boot 4 migration для обоих сервисов, затем обновить оба Compose-конфига и прогнать реальный индекс/search/vector-search E2E. Ветки миграции и security PR пока не дают основания считать этот переход завершённым.
+
+Ссылки: [Spring Data Elasticsearch compatibility matrix](https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html), [Recommendation-Service Boot 4 migration PR](https://github.com/Maru3022/Recommendation-Service/pull/7), [Training-Nutrition dependency remediation PR](https://github.com/Maru3022/Training-Nutrition/pull/5).
+
 ## Ограничения текущего статуса
 
 1. Нет подтверждения полного бизнес-E2E для каждого сервиса и каждой критичной цепочки.
