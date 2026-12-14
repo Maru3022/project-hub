@@ -72,7 +72,7 @@ Kafka используется для событийного взаимодей�
 
 Официальная матрица Spring Data указывает Elasticsearch 9.2.2 для release train 2025.1; FitFlow E2E использует более новый patch `9.2.5`. Поэтому не нужно создавать ещё один дублирующий bump в fitflow-local — нужно завершить согласование standalone Compose и расширить runtime-покрытие. [Spring Data compatibility matrix](https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html).
 
-Локальная инфраструктура также пока не является единым runtime-профилем для всех расширенных сценариев: корневой `fitflow-local/compose.yaml` поднимает базовые зависимости и восемь приложений, но не содержит Temporal Server. Prometheus/Grafana/Loki находятся в отдельном Recommendation observability Compose overlay, а не в корневом Compose. Поэтому Temporal orchestration и единый observability stack требуют отдельного запуска/интеграции и не должны считаться доступными после одного `docker compose up`.
+Локальная инфраструктура пока не является единым runtime-профилем для всех расширенных сценариев. Корневой `fitflow-local/compose.yaml` не включает Temporal Server по умолчанию; [fitflow-local PR #20](https://github.com/Maru3022/fitflow-local/pull/20) добавляет отдельный opt-in Temporal overlay, который требует Saga feature branch и ещё ожидает CI. Prometheus/Grafana/Loki остаются в отдельном Recommendation observability Compose overlay, а не в корневом Compose. Поэтому полный observability stack и Temporal orchestration не поднимаются одной командой `docker compose up`.
 
 ## Ограничения текущего статуса
 
