@@ -72,6 +72,8 @@ Kafka используется для событийного взаимодей�
 
 Ссылки: [Spring Data Elasticsearch compatibility matrix](https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html), [Recommendation-Service Boot 4 migration PR](https://github.com/Maru3022/Recommendation-Service/pull/7), [Training-Nutrition dependency remediation PR](https://github.com/Maru3022/Training-Nutrition/pull/5).
 
+Локальная инфраструктура также пока не является единым runtime-профилем для всех расширенных сценариев: корневой `fitflow-local/compose.yaml` поднимает базовые зависимости и восемь приложений, но не содержит Temporal Server. Prometheus/Grafana/Loki находятся в отдельном Recommendation observability Compose overlay, а не в корневом Compose. Поэтому Temporal orchestration и единый observability stack требуют отдельного запуска/интеграции и не должны считаться доступными после одного `docker compose up`.
+
 ## Ограничения текущего статуса
 
 1. Нет подтверждения полного бизнес-E2E для каждого сервиса и каждой критичной цепочки.
