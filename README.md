@@ -74,6 +74,23 @@ Standalone `Recommendation-Service/docker-compose.yml` теперь также �
 
 Локальная инфраструктура пока не является единым runtime-профилем для всех расширенных сценариев. Корневой `fitflow-local/compose.yaml` не включает Temporal Server по умолчанию; [fitflow-local PR #20](https://github.com/Maru3022/fitflow-local/pull/20) добавляет отдельный opt-in Temporal overlay, который требует Saga feature branch и ещё ожидает CI. Prometheus/Grafana/Loki остаются в отдельном Recommendation observability Compose overlay, а не в корневом Compose. Поэтому полный observability stack и Temporal orchestration не поднимаются одной командой `docker compose up`.
 
+## Reliability pass — 21 декабря 2026
+
+В отдельных открытых PR выполнены дополнительные исправления. Они **не входят в default branches до merge**:
+
+- [API Gateway PR #5](https://github.com/Maru3022/API_Gateway/pull/5): user-aware rate limiting, защита media downloads и усиление trust boundary.
+- [Training Service PR #11](https://github.com/Maru3022/Training-Servive/pull/11): transactional Outbox/Inbox, безопасный захват событий и восстановление обработки.
+- [Trains Service PR #10](https://github.com/Maru3022/Trains-Service/pull/10): исправлен PostgreSQL SKIP LOCKED query; добавлены HA-настройки.
+- [Nutrition PR #4](https://github.com/Maru3022/Training-Nutrition/pull/4): Flyway schema management, Hibernate schema validation, retryable Outbox и корректный baseline при отсутствии пользовательских измерений.
+- [Notification PR #11](https://github.com/Maru3022/Training_Notification/pull/11): lease-based Outbox recovery, bounded retry/backoff, idempotent delivery; synthetic weekly reports выключены по умолчанию.
+- [Saga PR #6](https://github.com/Maru3022/Saga-Orchestrator/pull/6): асинхронные ошибки Kafka теперь наблюдаются с ограниченным timeout; CI прошёл.
+- [Recommendation PR #22](https://github.com/Maru3022/Recommendation-Service/pull/22): исправлены Redis cache key и пагинация cached feed; добавлены regression tests.
+- [fitflow-local PR #21](https://github.com/Maru3022/fitflow-local/pull/21): full Compose workflow закрепляет точные revisions сервисов и проверяет доставку регистрационного email через Mailpit.
+
+Service-level CI подтверждён для Recommendation, Notification, Saga, Training, Trains и Nutrition. Проверки безопасности Nutrition ещё выполняются отдельно.
+
+Новый full Compose runtime smoke [run #50740560472](https://github.com/Maru3022/fitflow-local/actions/runs/50740560472) собирает 16 сервисов на этих revisions и проверяет сквозную доставку уведомления. На момент этой редакции run ещё выполняется, поэтому его нельзя считать успешным доказательством интеграции.
+
 ## Ограничения текущего статуса
 
 1. Нет подтверждения полного бизнес-E2E для каждого сервиса и каждой критичной цепочки.
