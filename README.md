@@ -157,6 +157,7 @@ sequenceDiagram
 | Observability | Actuator, Micrometer, Prometheus, Grafana, tracing/logging по составу сервисов |
 | Delivery | Docker, Compose, Kubernetes manifests, Kustomize |
 | Quality & Security | GitHub Actions, тесты, security scans и dependency checks по workflow каждого репозитория |
+| Documentation CI | В project-hub проверяются структура README, Mermaid-диаграмма, локальные ссылки и баланс Markdown-блоков |
 
 <details>
 <summary><strong>Как проверить статус workflow</strong></summary>
