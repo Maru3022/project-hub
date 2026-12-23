@@ -1,128 +1,170 @@
 <div align="center">
 
-# FitFlow — микросервисная фитнес-платформа
+# 🏋️ FitFlow
 
-**Портфолио-проект распределённой системы на Java / Spring Boot**
+### Микросервисная фитнес-платформа на Java / Spring
 
-8 отдельных сервисных репозиториев · Kafka · PostgreSQL · Redis · Elasticsearch · Eureka · Docker · Kubernetes · GitHub Actions
+**Восемь сервисов · Event-driven интеграция · Saga · Observability · DevSecOps**
+
+[![Java](https://img.shields.io/badge/Java-17%20%2F%2021-orange?logo=openjdk)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.x-brightgreen?logo=springboot)](https://spring.io/projects/spring-boot)
+[![Kafka](https://img.shields.io/badge/Apache%20Kafka-event%20driven-231F20?logo=apachekafka)](https://kafka.apache.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-persistence-4169E1?logo=postgresql)](https://www.postgresql.org/)
+[![Redis](https://img.shields.io/badge/Redis-cache%20%2F%20state-DC382D?logo=redis)](https://redis.io/)
+[![Elasticsearch](https://img.shields.io/badge/Elasticsearch-search-005571?logo=elasticsearch)](https://www.elastic.co/elasticsearch)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)](https://www.docker.com/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-Kustomize-326CE5?logo=kubernetes)](https://kubernetes.io/)
+[![Documentation CI](https://github.com/Maru3022/project-hub/actions/workflows/ci.yml/badge.svg?branch=docs%2Fverified-fitflow-status)](https://github.com/Maru3022/project-hub/actions/workflows/ci.yml)
+
+[Локальный runtime](https://github.com/Maru3022/fitflow-local) · [Проверки GitHub Actions](https://github.com/Maru3022/project-hub/actions) · [Документационный PR](https://github.com/Maru3022/project-hub/pull/3)
 
 </div>
 
 ---
 
-## О проекте
+## Навигация
 
-FitFlow — учебно-инженерный проект, на котором отрабатываются архитектура микросервисов, асинхронное взаимодействие, согласованность данных, отказоустойчивость, наблюдаемость и DevSecOps.
+- [О проекте](#-о-проекте)
+- [Архитектура](#-архитектура)
+- [Карта сервисов](#-карта-сервисов)
+- [Saga и событийная интеграция](#-saga-и-событийная-интеграция)
+- [Проверки и доказательства](#-проверки-и-доказательства)
+- [Запуск](#-локальный-запуск)
+- [Границы готовности](#-границы-готовности)
 
-Это **не заявление о готовой production-системе**. Здесь отдельно отмечаются работающие сценарии, проверки CI и конфигурации, которые пока не подтверждены полноценным runtime-тестом. Публичный облачный деплой, домен, TLS и внешняя инфраструктура не входят в текущую цель проекта.
+## 🎯 О проекте
 
-## Архитектура
+FitFlow — портфолио-проект распределённой системы, предназначенный для демонстрации backend-инженерии: разделения доменов, асинхронного взаимодействия, согласованности данных, отказоустойчивости, наблюдаемости и автоматизированных проверок.
 
-- **API Gateway** — единая точка входа, JWT и маршрутизация.
-- **Eureka Server** — регистрация и обнаружение сервисов.
-- **Saga Orchestrator** — координация распределённых операций, retry и компенсации; развивается также Temporal-сценарий.
-- **Training Service** — тренировки и связанные данные.
-- **Trains Service** — расчёты и прогресс тренировок.
-- **Nutrition Service** — питание и рекомендации по КБЖУ.
-- **Notification Service** — email и другие каналы уведомлений.
-- **Recommendation Service** — персонализированная лента и семантический поиск.
+Это **не заявление о завершённой публичной production-системе**. Репозитории развиваются независимо, а интеграционная конфигурация фиксирует версии и коммиты компонентов, которые используются в runtime-проверках.
 
-Kafka используется для событийного взаимодействия. PostgreSQL хранит транзакционные данные, Redis используется для кэша и отдельных сценариев состояния, Elasticsearch — для поиска. Конкретный набор зависимостей различается по сервисам.
+## 🧭 Архитектура
 
-## Проверенное на уровне CI и изолированных runtime-сценариев
+~~~mermaid
+flowchart TB
+    User[Web client] --> Nginx[Frontend / Nginx]
+    Nginx --> Gateway[API Gateway]
+    Gateway --> Eureka[Eureka registry]
+    Gateway --> Training[Training Service]
+    Gateway --> Trains[Trains Service]
+    Gateway --> Nutrition[Nutrition Service]
+    Gateway --> Notification[Notification Service]
+    Gateway --> Recommendation[Recommendation Service]
+    Gateway --> Saga[Saga Orchestrator]
+    Training --> Kafka[(Kafka)]
+    Trains --> Kafka
+    Nutrition --> Kafka
+    Notification --> Kafka
+    Saga <--> Kafka
+    Training --> PG[(PostgreSQL)]
+    Trains --> PG
+    Nutrition --> PG
+    Notification --> PG
+    Recommendation --> ES[(Elasticsearch)]
+    Gateway --> Redis[(Redis)]
+    Recommendation --> Redis
+    Eureka -. discovery .- Gateway
+    Eureka -. discovery .- Training
+    Eureka -. discovery .- Trains
+~~~
 
-### Nginx: изолированный нагрузочный smoke
+Каждый сервис имеет собственную ответственность, конфигурацию и проверки. PostgreSQL хранит транзакционные данные, Kafka связывает событиями независимые компоненты, Redis используется для кэша/состояния, Elasticsearch — для поисковых сценариев.
 
-В CI успешно прошёл запуск [Nginx validation run #49223791584](https://github.com/Maru3022/fitflow-local/actions/runs/49223791584):
+## 🧩 Карта сервисов
 
-- 6 120 783 HTTP-запроса;
-- до 50 виртуальных пользователей;
-- 0% HTTP failures;
-- 100% checks;
-- p95 около 2,02 ms.
+| Компонент | Репозиторий | Ответственность |
+|---|---|---|
+| 🌐 API Gateway | [API_Gateway](https://github.com/Maru3022/API_Gateway) | Edge routing, JWT, rate limiting, circuit breakers |
+| 🧭 Eureka Server | [Eureka-server](https://github.com/Maru3022/Eureka-server) | Service discovery и peer registry |
+| 🔁 Saga Orchestrator | [Saga-Orchestrator](https://github.com/Maru3022/Saga-Orchestrator) | Оркестрация бизнес-процессов, retries и компенсации |
+| 🏋️ Training Service | [Training-Servive](https://github.com/Maru3022/Training-Servive) | Тренировки, упражнения и кабинеты |
+| 🏃 Trains Service | [Trains-Service](https://github.com/Maru3022/Trains-Service) | Прогресс, подходы и расчёт 1RM |
+| 🥗 Nutrition Service | [Training-Nutrition](https://github.com/Maru3022/Training-Nutrition) | Дневник питания, КБЖУ и советы |
+| 🔔 Notification Service | [Training_Notification](https://github.com/Maru3022/Training_Notification) | Уведомления по событиям |
+| 🤖 Recommendation Service | [Recommendation-Service](https://github.com/Maru3022/Recommendation-Service) | Лента, социальный граф и поиск |
 
-**Граница результата:** тест проверял изолированный Nginx health endpoint. Это не нагрузочный тест полного пути Client → Nginx → API Gateway → бизнес-сервисы и не доказательство пропускной способности всей платформы.
+## 🔁 Saga и событийная интеграция
 
-### Service discovery и интеграционные сценарии
+Один из сквозных сценариев — создание связанных пользовательских ресурсов. Оркестратор запускает шаги через Kafka, получает ответы, повторяет временно неуспешные операции и инициирует компенсации при окончательном отказе.
 
-В изолированном CI runtime E2E проверялись Gateway-маршруты к сервисам через Eureka, отказ и восстановление Training Service, поведение circuit breaker, отдельные Kafka/outbox сценарии, устойчивость данных PostgreSQL после перезапуска, а также проверки метрик, логов и трассировок.
+~~~mermaid
+sequenceDiagram
+    participant O as Saga Orchestrator
+    participant N as Notification
+    participant T as Trains
+    participant F as Nutrition
+    O->>N: Send notification
+    N-->>O: Result
+    O->>T: Create cabinet
+    T-->>O: Result
+    O->>F: Calculate nutrition
+    F-->>O: Result
+    alt All steps successful
+        O->>O: Mark completed
+    else A step failed
+        O->>T: Compensate cabinet
+        O->>N: Compensate notification
+        O->>O: Mark compensated / failed
+    end
+~~~
 
-Последний подтверждённый интеграционный запуск: [fitflow-local run #49223791586](https://github.com/Maru3022/fitflow-local/actions/runs/49223791586).
+В сервисах используются Outbox/idempotency-подходы, но детали реализации и уровень гарантий различаются. Для каждого участника нужно смотреть его README и тесты.
 
-Это покрывает конкретные интеграционные сценарии, но **не означает, что все бизнес-процессы всех восьми сервисов прошли сквозной E2E**.
+## ✅ Проверки и доказательства
 
-### Saga и Notification
+Статусы CI относятся к конкретным коммитам и веткам. Старые красные запуски в истории GitHub не обязательно означают, что текущая версия падает.
 
-- [Saga PR #11](https://github.com/Maru3022/Saga-Orchestrator/pull/11) добавляет Temporal CreateProgram Kafka E2E. В описании PR зафиксированы 58 unit-тестов, 1 application test и 3 workflow integration tests. Перезапуск Worker и восстановление после реального отказа участников отдельно не подтверждены.
-- [Notification PR #12](https://github.com/Maru3022/Training_Notification/pull/12) прошёл CI, CodeQL, Trivy, Gitleaks и сканирование runtime image. Реальная регистрация Notification в интегрированном runtime должна подтверждаться отдельным E2E.
-- [Notification PR #11](https://github.com/Maru3022/Training_Notification/pull/11) развивает безопасное восстановление доставки, обработку DLT и идемпотентность.
+Последние проверенные интеграционные точки:
 
-## HA и балансировка: конфигурация ≠ доказанная отказоустойчивость
+- [FitFlow isolated CI / Eureka E2E — run #51410480785](https://github.com/Maru3022/fitflow-local/actions/runs/51410480785).
+- [FitFlow Security — run #51410480790](https://github.com/Maru3022/fitflow-local/actions/runs/51410480790).
+- [Full Compose smoke — run #51400627182](https://github.com/Maru3022/fitflow-local/actions/runs/51400627182).
+- [Документационный CI — run #51406622185](https://github.com/Maru3022/project-hub/actions/runs/51406622185).
 
-- [fitflow-local PR #19](https://github.com/Maru3022/fitflow-local/pull/19) содержит hardening Nginx, нагрузочные smoke-скрипты и Kubernetes ingress HA-конфигурацию. PR открыт и не влит.
-- [API_Gateway PR #12](https://github.com/Maru3022/API_Gateway/pull/12) добавляет настройки распределения Gateway-подов, rolling update и PodDisruptionBudget. PR открыт и не влит.
+Эти проверки подтверждают конкретные сборки и интеграционные сценарии. Они **не доказывают**, что каждый возможный пользовательский workflow всех восьми сервисов прошёл полный end-to-end тест.
 
-Эти изменения подготавливают и валидируют конфигурацию. Рендеринг Kubernetes-манифестов и CI-проверка **не доказывают** отказоустойчивость реального многонодового кластера. Проверка физически независимых узлов и failure domains не заявляется.
+## 🚀 Локальный запуск
 
-## Elasticsearch: частичное обновление уже есть в PR
+Для интеграционного окружения используется отдельный репозиторий:
 
-В default branch `fitflow-local` и в standalone Compose Recommendation-Service ещё закреплён Elasticsearch `8.12.0`. Однако это уже исправлено в интеграционной ветке [fitflow-local PR #19](https://github.com/Maru3022/fitflow-local/pull/19): её root Compose и `compose.eureka-e2e.yaml` используют Elasticsearch `9.2.5`, а `runtime-manifest.json` фиксирует совместимые Spring Boot 4 / Spring Cloud 2025.1.5 revisions сервисов. Изолированный runtime E2E [run #49223791586](https://github.com/Maru3022/fitflow-local/actions/runs/49223791586) прошёл успешно с этим образом для покрытого набора сервисов.
+**[Maru3022/fitflow-local](https://github.com/Maru3022/fitflow-local)**
 
-Standalone `Recommendation-Service/docker-compose.yml` теперь также обновлён до `9.2.5` в [PR #22](https://github.com/Maru3022/Recommendation-Service/pull/22); в PR добавлена отдельная CI-проверка запуска Elasticsearch, создания индекса, записи документа и поиска. На момент этой редакции workflow ещё выполняется, поэтому результат проверки пока pending. До прохождения CI и merge default branches всё ещё сохраняют старые Compose-значения. Отдельно нужно доказать runtime-интеграцию Nutrition/Notification/Saga: текущий Eureka runtime E2E их не поднимает, хотя dependency-convergence job анализирует их зависимости.
+В нём находятся Compose-конфигурация, локальные настройки окружения, стартовые и smoke-test скрипты, а также runtime manifest с закреплёнными версиями и коммитами сервисов.
 
-Официальная матрица Spring Data указывает Elasticsearch 9.2.2 для release train 2025.1; FitFlow E2E использует более новый patch `9.2.5`. Поэтому не нужно создавать ещё один дублирующий bump в fitflow-local — нужно завершить согласование standalone Compose и расширить runtime-покрытие. [Spring Data compatibility matrix](https://docs.spring.io/spring-data/elasticsearch/reference/elasticsearch/versions.html).
+~~~powershell
+# Из клонированного fitflow-local на Windows
+.\start.ps1
 
-Локальная инфраструктура пока не является единым runtime-профилем для всех расширенных сценариев. Корневой `fitflow-local/compose.yaml` не включает Temporal Server по умолчанию; [fitflow-local PR #20](https://github.com/Maru3022/fitflow-local/pull/20) добавляет отдельный opt-in Temporal overlay, который требует Saga feature branch и ещё ожидает CI. Prometheus/Grafana/Loki остаются в отдельном Recommendation observability Compose overlay, а не в корневом Compose. Поэтому полный observability stack и Temporal orchestration не поднимаются одной командой `docker compose up`.
+# После успешного старта — интеграционный smoke test
+.\smoke-test.ps1
 
-## Reliability pass — 21 декабря 2026
+# Остановить контейнеры
+.\stop.ps1
+~~~
 
-В отдельных открытых PR выполнены дополнительные исправления. Они **не входят в default branches до merge**:
+См. README локального runtime: **[fitflow-local](https://github.com/Maru3022/fitflow-local)**.
 
-- [API Gateway PR #5](https://github.com/Maru3022/API_Gateway/pull/5): user-aware rate limiting, защита media downloads и усиление trust boundary.
-- [Training Service PR #11](https://github.com/Maru3022/Training-Servive/pull/11): transactional Outbox/Inbox, безопасный захват событий и восстановление обработки.
-- [Trains Service PR #10](https://github.com/Maru3022/Trains-Service/pull/10): исправлен PostgreSQL SKIP LOCKED query; добавлены HA-настройки.
-- [Nutrition PR #4](https://github.com/Maru3022/Training-Nutrition/pull/4): Flyway schema management, Hibernate schema validation, retryable Outbox и корректный baseline при отсутствии пользовательских измерений.
-- [Notification PR #11](https://github.com/Maru3022/Training_Notification/pull/11): lease-based Outbox recovery, bounded retry/backoff, idempotent delivery; synthetic weekly reports выключены по умолчанию.
-- [Saga PR #6](https://github.com/Maru3022/Saga-Orchestrator/pull/6): асинхронные ошибки Kafka теперь наблюдаются с ограниченным timeout; CI прошёл.
-- [Recommendation PR #22](https://github.com/Maru3022/Recommendation-Service/pull/22): исправлены Redis cache key и пагинация cached feed; добавлены regression tests.
-- [fitflow-local PR #21](https://github.com/Maru3022/fitflow-local/pull/21): full Compose workflow закрепляет точные revisions сервисов и проверяет доставку регистрационного email через Mailpit.
+## 🧱 Границы готовности
 
-Service-level CI подтверждён для Recommendation, Notification, Saga, Training, Trains и Nutrition. Проверки безопасности Nutrition ещё выполняются отдельно.
-
-Новый full Compose runtime smoke [run #50740560472](https://github.com/Maru3022/fitflow-local/actions/runs/50740560472) собирает 16 сервисов на этих revisions и проверяет сквозную доставку уведомления. На момент этой редакции run ещё выполняется, поэтому его нельзя считать успешным доказательством интеграции.
-
-## Ограничения текущего статуса
-
-1. Нет подтверждения полного бизнес-E2E для каждого сервиса и каждой критичной цепочки.
-2. Нет доказательства реальной многонодовой HA-эксплуатации.
-3. Nginx benchmark относится к изолированному endpoint, а не к полной системе.
-4. Часть улучшений находится в открытых PR и ещё не входит в `main`.
-5. Root CI репозитория `fitflow-local` проверяет Compose-модель и синтаксис PowerShell-скриптов; сам по себе он не поднимает и не тестирует всю платформу.
-
-Статусы нужно читать по конкретным PR и workflow runs, а не по общему бейджу или наличию Kubernetes YAML.
-
-## Репозитории
-
-| Компонент | Репозиторий |
+| Область | Что можно утверждать |
 |---|---|
-| API Gateway | [API_Gateway](https://github.com/Maru3022/API_Gateway) |
-| Service Discovery | [Eureka-server](https://github.com/Maru3022/Eureka-server) |
-| Saga Orchestrator | [Saga-Orchestrator](https://github.com/Maru3022/Saga-Orchestrator) |
-| Training Service | [Training-Servive](https://github.com/Maru3022/Training-Servive) |
-| Trains Service | [Trains-Service](https://github.com/Maru3022/Trains-Service) |
-| Nutrition Service | [Training-Nutrition](https://github.com/Maru3022/Training-Nutrition) |
-| Notification Service | [Training_Notification](https://github.com/Maru3022/Training_Notification) |
-| Recommendation Service | [Recommendation-Service](https://github.com/Maru3022/Recommendation-Service) |
-| Local infrastructure and CI | [fitflow-local](https://github.com/Maru3022/fitflow-local) |
+| Сборка и CI | Проверяются отдельными GitHub Actions workflow |
+| Eureka + Gateway | Есть изолированные runtime E2E сценарии регистрации, маршрутизации и восстановления |
+| Compose | Есть smoke-проверка полного локального стека |
+| Security | Есть Gitleaks/Trivy и другие security workflow в отдельных репозиториях |
+| Kubernetes | Манифесты и overlays хранятся в сервисных репозиториях; запуск зависит от кластера и secrets |
+| Public production deployment | Не заявляется: публичный домен, TLS, внешняя инфраструктура и эксплуатационный процесс не являются подтверждённым результатом этого проекта |
 
-## Технологии
+## 📚 Документация по компонентам
 
-Java 17/21 (в зависимости от сервиса), Spring Boot, Spring Cloud Gateway, Eureka, Spring Kafka, PostgreSQL, Flyway, Redis, Elasticsearch, Docker Compose, Kubernetes/Kustomize, GitHub Actions, Prometheus, Grafana, Loki, Jaeger / OpenTelemetry, k6.
-
-## Локальная разработка
-
-Точка входа для локальной инфраструктуры — репозиторий [fitflow-local](https://github.com/Maru3022/fitflow-local). Перед запуском следует свериться с актуальными `.env.example`, Compose-файлом и README соответствующего сервиса. Не следует считать старые команды или значения development credentials пригодными для общего или внешнего окружения.
+Начните с нужного сервиса из [карты сервисов](#-карта-сервисов), затем откройте его README, API docs и Kubernetes guide. Центральный репозиторий служит навигацией и архитектурной картой, а не заменяет документацию отдельных приложений.
 
 ---
 
-**Цель FitFlow** — показать не только написание микросервисов, но и инженерную работу с интеграциями, отказами, диагностикой, тестированием и безопасностью. Все заявления о готовности должны опираться на воспроизводимые проверки.
+<div align="center">
+
+**FitFlow — engineering portfolio project**
+
+Архитектура · Backend · Messaging · Reliability · Observability · DevSecOps
+
+</div>
