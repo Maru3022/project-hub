@@ -1,0 +1,29 @@
+name: Documentation CI
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "README.md"
+      - ".github/scripts/validate_readme.py"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "README.md"
+      - ".github/scripts/validate_readme.py"
+      - ".github/workflows/docs.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-readme:
+    name: Validate README
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Markdown structure and local links
+        run: python .github/scripts/validate_readme.py
