@@ -179,6 +179,12 @@ sequenceDiagram
 
 </details>
 
+### Security boundaries and identity trust
+
+API Gateway performs authentication at the external edge, but that is not a substitute for authorization inside each business service. Services must verify permissions and resource ownership for their own operations; internal endpoints should not be exposed directly to untrusted networks.
+
+Headers such as `X-User-Id`, `X-Roles`, and similar identity claims are untrusted when supplied by a client. The edge must strip client-provided identity headers and inject trusted context only after successful authentication. Internal service-to-service identity must be protected by an authenticated trust mechanism and network restrictions; a private Docker/Kubernetes network alone is not proof of caller identity.
+
 ## ⚡ Быстрый локальный запуск
 
 Для полного локального сценария используйте [fitflow-local](https://github.com/Maru3022/fitflow-local). Его Compose-конфигурация использует соседние каталоги репозиториев, поэтому клонируйте проекты в одну общую папку.
