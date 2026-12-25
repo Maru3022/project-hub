@@ -1,200 +1,209 @@
 <div align="center">
 
-# 🏋️ FitFlow — Микросервисная фитнес-платформа
+# 🏋️ FitFlow
 
-### Production-grade distributed system на Java/Spring, спроектированная как если бы за ней стояла нагрузка, SLA и команда
+### Микросервисная fitness-платформа на Java и Spring
 
-[![Java](https://img.shields.io/badge/Java-17%20%2F%2021-orange?logo=openjdk)](.)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen?logo=spring)](.)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-Gateway%20%2F%20Eureka-6DB33F)](.)
-[![Kafka](https://img.shields.io/badge/Apache%20Kafka-Event--Driven-231F20?logo=apachekafka)](.)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Flyway-336791?logo=postgresql)](.)
-[![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?logo=redis)](.)
-[![Elasticsearch](https://img.shields.io/badge/Elasticsearch-Search%20%2F%20kNN-005571?logo=elasticsearch)](.)
-[![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker)](.)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-HPA%20%2F%20Kustomize-326CE5?logo=kubernetes)](.)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions)](.)
-[![Security](https://img.shields.io/badge/Security-Trivy%20%2F%20CodeQL%20%2F%20OWASP-red?logo=snyk)](.)
+**Тренировки · питание · уведомления · рекомендации · распределённые процессы**
 
-**8 независимых сервисов · 283 Java-классов · 68 тест-файлов · 8 CI/CD-пайплайнов**
+[Сервисы](#-карта-репозиториев) · [Архитектура](#-архитектура) · [Saga](#-регистрация-и-saga) · [Локальный запуск](#-быстрый-локальный-запуск) · [Проверки](#-инженерные-практики-и-проверки)
+
+![Java](https://img.shields.io/badge/Java-17%20%2F%2021-orange?logo=openjdk)
+![Spring](https://img.shields.io/badge/Spring%20Boot-microservices-6DB33F?logo=springboot)
+![Kafka](https://img.shields.io/badge/Kafka-event%20driven-231F20?logo=apachekafka)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-persistence-4169E1?logo=postgresql)
+![Redis](https://img.shields.io/badge/Redis-cache-DC382D?logo=redis)
+![Elasticsearch](https://img.shields.io/badge/Elasticsearch-search-005571?logo=elasticsearch)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-manifests-326CE5?logo=kubernetes)
 
 </div>
 
 ---
 
-## TL;DR для рекрутера / тех. лида
+## 👋 О проекте
 
-Это не CRUD-туториал «на одну вечеринку». Это распределённая система из **8 микросервисов**, где есть:
+**FitFlow** — учебно-инженерная микросервисная платформа для работы с тренировками, питанием и фитнес-контентом. Репозитории разделены по зонам ответственности: у сервисов собственный код, конфигурация, проверки и документация; этот проект служит архитектурной картой и точкой входа.
 
-- **оркестрируемый Saga-паттерн** с компенсациями и Outbox для согласованности данных без распределённых транзакций;
-- **Event-Driven архитектура** на Kafka вместо синхронных вызовов между сервисами;
-- **AI/RAG-поиск** на векторных embeddings (OpenAI + Elasticsearch kNN) внутри Recommendation Service;
-- **полноценный DevSecOps**: Trivy, OWASP Dependency-Check, CodeQL, SBOM (CycloneDX), Checkstyle, mutation-тестирование (PIT) — в 8 отдельных GitHub Actions пайплайнах;
-- **observability из коробки**: Prometheus, Grafana, Loki, distributed tracing (Zipkin/Brave), structured logging с correlation-id;
-- **Kubernetes-ready** манифесты: HPA, PodDisruptionBudget, NetworkPolicy, Kustomize-оверлеи (dev/staging/prod), HA-кластер Eureka из двух peer-нод.
+Здесь можно посмотреть не только CRUD API, но и практические задачи распределённой разработки: discovery, event-driven взаимодействие, Saga orchestration, Transactional Outbox, кэширование, наблюдаемость, контейнеризацию и CI/security checks.
 
-Каждый сервис — отдельный git-репозиторий, отдельный CI/CD, отдельная база. Этот репозиторий — точка входа: архитектурная карта системы и витрина инженерных решений.
+> **Важно о статусе:** наличие Docker/Kubernetes-конфигурации и зелёных CI-запусков не означает, что система уже развёрнута в публичном production или имеет подтверждённый production SLA. Для внешнего окружения отдельно потребуются проверенные секреты, TLS/ingress, сетевые политики, резервное копирование, мониторинг и эксплуатационные процедуры.
 
----
+## 🧭 Быстрый маршрут
 
-## 🗺 Архитектура системы
-
-```
-                                   ┌────────────────────┐
-                                   │   Клиент / Frontend │
-                                   └──────────┬──────────┘
-                                              │
-                                              ▼
-                                   ┌────────────────────┐
-                                   │     API Gateway      │
-                                   │ Spring Cloud Gateway  │
-                                   │  JWT · Resilience4j   │
-                                   └──────────┬──────────┘
-                                              │
-                              discovery ┌─────┴─────┐
-                              ┌─────────┤  Eureka    ├─────────┐
-                              │         │ (peer1/2)  │         │
-                              │         └────────────┘         │
-                              ▼                                ▼
-        ┌─────────────────────────────────────┐   ┌───────────────────────┐
-        │            Бизнес-сервисы             │   │   Saga Orchestrator    │
-        │                                        │   │ compensating tx, retry │
-        │  • Training Service  (CRUD тренировок) │   └────────────┬──────────┘
-        │  • Trains Service    (1RM, прогресс)   │                │
-        │  • Nutrition Service (КБЖУ, советы)    │   saga commands │ responses
-        │  • Notification Service (Email/Push)  │◄───────────────┘
-        │  • Recommendation Service (AI-лента)   │
-        └───────────────────┬────────────────────┘
-                             │
-                  ┌──────────┼──────────────┬─────────────┐
-                  ▼          ▼              ▼             ▼
-              Kafka     PostgreSQL        Redis      Elasticsearch
-           (событийная   (своя БД       (кэш, saga    (full-text +
-            шина между   на сервис)      state)        kNN-поиск)
-            сервисами)
-```
-
-> Каждый прямоугольник — отдельный репозиторий с собственным CI/CD, Dockerfile и Kubernetes-манифестами.
-
----
-
-## 🔁 Saga: согласованность данных без распределённых транзакций
-
-Самая «взрослая» часть системы. При регистрации пользователя нужно атомарно (с точки зрения бизнес-логики) выполнить четыре шага в разных сервисах: создать пользователя → отправить уведомление → создать тренировочный кабинет → рассчитать план питания. Двухфазных коммитов между сервисами нет — вместо этого **Saga Orchestrator** ведёт процесс через Kafka, с persisted состоянием в Postgres/Redis и явной компенсацией при отказе любого шага.
-
-Сценарий с откатом (упрощённо):
-
-```
-UserCreatedEvent (Kafka) → Saga Orchestrator
-  1. SagaInstance создаётся, idempotency-check по correlationId
-  2. → Notification:  SEND_NOTIFICATION        ← success
-  3. → Trains:        CREATE_CABINET           ← success
-  4. → Nutrition:     CALCULATE_NUTRITION      ← FAILURE
-  5. ← Trains:        ROLLBACK_CABINET (compensation)
-  6. ← Notification:  ROLLBACK_NOTIFICATION (compensation)
-  7. Статус саги → COMPENSATED
-```
-
-Что в коде, а не только в схеме:
-- идемпотентность по `correlationId` (повторная доставка Kafka-сообщения не запускает сагу дважды);
-- персистентный конечный автомат состояний (`STARTED → ...→ COMPLETED / COMPENSATED / FAILED`) в Postgres (Flyway-миграции) и Redis;
-- `StepHandler`-интерфейс с forward/rollback методами на каждый шаг — новый шаг саги добавляется без изменения оркестратора (Open/Closed);
-- `SagaTimeoutMonitor` — детект «зависших» саг и принудительный откат;
-- **транзакционный Outbox** в каждом сервисе-участнике: событие пишется в той же транзакции, что и бизнес-данные, и публикуется в Kafka отдельным поллером — исключает потерю событий при падении между «сохранить в БД» и «отправить в Kafka».
-
----
-
-## 🧩 Карта микросервисов
-
-| Сервис | Репозиторий | Зона ответственности | Ключевые технологии |
-|---|---|---|---|
-| 🌐 **API Gateway** | [API_Gateway](https://github.com/Maru3022/API_Gateway) | Единая точка входа, маршрутизация, JWT-аутентификация, circuit breaker, rate-limit-friendly прокси | Spring Cloud Gateway, Resilience4j, JJWT, Redis (reactive), Micrometer Tracing (Zipkin) |
-| 🔎 **Eureka Server** | [Eureka-server](https://github.com/Maru3022/Eureka-server) | Service Discovery, HA peer-кластер (peer1/peer2) | Netflix Eureka, Kustomize (single-node / peer-cluster) |
-| 🔁 **Saga Orchestrator** | [Saga-Orchestrator](https://github.com/Maru3022/Saga-Orchestrator) | Координация распределённых бизнес-транзакций, компенсации, таймауты | Spring Kafka, Redis, PostgreSQL + Flyway, Outbox |
-| 🏋️ **Training Service** | [Training-Servive](https://github.com/Maru3022/Training-Servive) | CRUD тренировок, упражнений, подходов; bulk-загрузка для нагрузочных сценариев | Spring Data JPA, PostgreSQL, Redis, Kafka, OpenAPI/Swagger |
-| 🔢 **Trains Service** | [Trains-Service](https://github.com/Maru3022/Trains-Service) | Калькулятор 1ПМ (one-rep max), таймер отдыха, прогресс и статистика пользователя | Spring Boot, PostgreSQL, Kafka, Outbox, k6 (нагрузочное тестирование) |
-| 🥗 **Nutrition Service** | [Training-Nutrition](https://github.com/Maru3022/Training-Nutrition) | Расчёт КБЖУ, дневник питания, персонализированные советы, полнотекстовый поиск советов | PostgreSQL, Elasticsearch, Redis, Kafka, WebFlux |
-| 🔔 **Notification Service** | [Training_Notification](https://github.com/Maru3022/Training_Notification) | Многоканальные уведомления (Email/Telegram/Firebase Push), еженедельные отчёты | Spring Mail, Thymeleaf, Firebase Admin SDK, Kafka, Redis-кэш получателей |
-| 🤖 **Recommendation Service** | [Recommendation-Service](https://github.com/Maru3022/Recommendation-Service) | Персонализированная лента (гибридный ранжировщик), социальный граф, AI-семантический поиск | Spring AI (OpenAI), Elasticsearch kNN, Redis, PostgreSQL, React-фронтенд |
-
----
-
-## 🧠 Инженерные решения, которые стоит заметить
-
-### Event-Driven Architecture вместо синхронных REST-цепочек
-Сервисы не дёргают друг друга по HTTP в цепочку (что плодит каскадные отказы), а публикуют события в Kafka. Training Service публикует `TrainingCreatedEvent` — Notification Service и Recommendation Service реагируют асинхронно, каждый со своей скоростью и без знания о существовании друг друга.
-
-### AI / RAG поверх векторного поиска
-Recommendation Service не ограничивается классическим collaborative filtering. `EmbeddingService` считает 1536-мерные OpenAI-эмбеддинги для постов и пользовательских запросов, `SemanticSearchService` гоняет kNN-поиск в Elasticsearch с фолбэком на `multi_match`, а GPT-4o-mini генерирует объяснение релевантности результата — то есть реализован полноценный RAG-пайплайн, а не обёртка над одним API-вызовом.
-
-### Гибридный ранжировщик ленты
-Финальный скор поста считается явной взвешенной формулой:
-
-```
-score = 0.35·social + 0.25·collaborative + 0.20·content + 0.15·trending + 0.05·freshness
-```
-
-Веса вынесены в конфиг (`recommendation.feed.weights.*`) — ранжирование можно A/B-тестировать без пересборки. Поверх есть freshness-decay (`exp(-λ·ageHours)`) и diversity guard (не больше двух постов одного автора на страницу).
-
-### Безопасность на границе системы
-JWT-аутентификация и валидация токена живут на уровне API Gateway (`GlobalFilter`), а не размазаны по каждому сервису — единая точка контроля доступа. Дальше внутри периметра сервисы доверяют Gateway и общаются между собой по Kafka/internal-сети.
-
-### Отказоустойчивость
-Circuit breaker (Resilience4j) на Gateway с fallback-контроллером — при падении одного сервиса остальная система не ложится каскадом. Eureka развернута в peer-кластере из двух нод для исключения единой точки отказа в Service Discovery.
-
-### Observability как часть архитектуры, а не «добавим потом»
-- Сквозной **correlation-id** прокидывается через Gateway-фильтр в каждый запрос и попадает в structured-логи (Logstash JSON encoder);
-- **Distributed tracing** через Micrometer Tracing + Zipkin/Brave;
-- **Prometheus + Grafana** дашборды для Gateway, Trains Service, Recommendation Service;
-- **Loki + Promtail** для централизованного сбора логов в Recommendation Service;
-- готовые `alerts.yml` для Alertmanager.
-
-### DevSecOps в каждом из 8 пайплайнов
-GitHub Actions пайплайны (200–460 строк YAML каждый) не ограничиваются `mvn test`. В них есть:
-
-| Инструмент | Назначение |
+| Хочу… | Перейти |
 |---|---|
-| **Trivy** (filesystem + image scan) | поиск CVE в зависимостях и Docker-образе |
-| **OWASP Dependency-Check** | аудит уязвимостей Maven-зависимостей |
-| **CodeQL** | статический анализ безопасности кода |
-| **CycloneDX** | генерация SBOM (Software Bill of Materials) |
-| **Checkstyle** | контроль стиля кода |
-| **PIT (Pitest)** | mutation-тестирование — проверка качества самих тестов, а не только покрытия |
-| **JaCoCo** | code coverage |
+| Понять общую архитектуру | [Диаграмма системы](#-архитектура) |
+| Посмотреть каждый микросервис | [Карта репозиториев](#-карта-репозиториев) |
+| Разобраться в распределённой регистрации | [Saga flow](#-регистрация-и-saga) |
+| Запустить систему локально | [fitflow-local](https://github.com/Maru3022/fitflow-local) |
+| Проверить CI и security workflow | [GitHub Actions во всех репозиториях](#-инженерные-практики-и-проверки) |
 
-### Kubernetes как первоклассный таргет деплоя, а не Dockerfile «для галочки»
-Манифесты включают `HorizontalPodAutoscaler`, `PodDisruptionBudget`, `NetworkPolicy`, `ServiceAccount`, `Ingress`, а в Notification и Recommendation Service — **Kustomize-оверлеи** под dev/staging/production с раздельными патчами вместо копипасты YAML.
+## 🗺 Архитектура
 
-### Нагрузочное тестирование, а не «вроде бы работает»
-k6-скрипты стресс-тестируют Training/Trains-сервисы; в README Nutrition Service отдельно зафиксирован результат — **100% стабильность системы при 15 000 одновременных пользователей**.
+```mermaid
+flowchart TB
+    User[Пользователь] --> Frontend[React Frontend]
+    Frontend --> Gateway[API Gateway]
+    User -->|API clients| Gateway
 
----
+    Gateway -->|service lookup| Eureka[(Eureka Server)]
+    Gateway --> Training[Training Service]
+    Gateway --> Trains[Trains Service]
+    Gateway --> Nutrition[Nutrition Service]
+    Gateway --> Notification[Notification Service]
+    Gateway --> Recommendation[Recommendation Service]
+    Gateway --> Saga[Saga Orchestrator]
 
-## 🛠 Полный технологический стек
+    Training <--> Kafka{{Apache Kafka}}
+    Trains <--> Kafka
+    Nutrition <--> Kafka
+    Notification <--> Kafka
+    Recommendation <--> Kafka
+    Saga <--> Kafka
 
-| Категория | Технологии |
+    Training --> Postgres[(PostgreSQL)]
+    Trains --> Postgres
+    Nutrition --> Postgres
+    Notification --> Postgres
+    Saga --> Postgres
+
+    Training --> Redis[(Redis)]
+    Trains --> Redis
+    Nutrition --> Redis
+    Recommendation --> Redis
+    Saga --> Redis
+    Recommendation --> Elastic[(Elasticsearch)]
+    Nutrition --> Elastic
+```
+
+### Основные архитектурные зоны
+
+| Зона | Компоненты | Назначение |
+|---|---|---|
+| Edge | Frontend, API Gateway | Клиентский интерфейс, маршрутизация, JWT-проверка и общие фильтры |
+| Discovery | Eureka Server | Регистрация и поиск экземпляров сервисов |
+| Business | Training, Trains, Nutrition, Notification, Recommendation | Независимые доменные области |
+| Coordination | Saga Orchestrator | Управление последовательностью шагов и компенсациями |
+| Messaging | Apache Kafka | Асинхронные события и команды |
+| Storage | PostgreSQL, Redis, Elasticsearch | Реляционные данные, кэш/состояние и поиск |
+| Local runtime | fitflow-local | Сборка и запуск интеграционного окружения |
+
+## 🧩 Карта репозиториев
+
+Восемь сервисных репозиториев образуют основную backend-часть. Отдельные репозитории содержат общую документацию и локальный интеграционный runtime.
+
+| Компонент | Репозиторий | Ответственность | Локальный порт из документации |
+|---|---|---|---:|
+| 🌐 API Gateway | [API_Gateway](https://github.com/Maru3022/API_Gateway) | Единая точка входа, маршрутизация, JWT, rate limiting, circuit breaker | 8075 |
+| 🔎 Eureka Server | [Eureka-server](https://github.com/Maru3022/Eureka-server) | Service discovery, single-node и peer-cluster режимы | 8761 |
+| 🔁 Saga Orchestrator | [Saga-Orchestrator](https://github.com/Maru3022/Saga-Orchestrator) | Координация шагов Saga, retry, timeout и компенсации | 8090 |
+| 🏋️ Training Service | [Training-Servive](https://github.com/Maru3022/Training-Servive) | Тренировки, подходы, упражнения и пользовательские кабинеты | 8085 |
+| 📈 Trains Service | [Trains-Service](https://github.com/Maru3022/Trains-Service) | Логи тренировок, 1RM и статистика прогресса | 8035 |
+| 🥗 Nutrition Service | [Training-Nutrition](https://github.com/Maru3022/Training-Nutrition) | Дневник питания, КБЖУ и советы | 8083 |
+| 🔔 Notification Service | [Training_Notification](https://github.com/Maru3022/Training_Notification) | Email и подключаемые Telegram/Firebase каналы | 8086 |
+| 🤖 Recommendation Service | [Recommendation-Service](https://github.com/Maru3022/Recommendation-Service) | Персональная лента, социальный граф и semantic search | 8026 |
+| 🧪 Local Runtime | [fitflow-local](https://github.com/Maru3022/fitflow-local) | Docker Compose, health checks и интеграционный smoke test | Frontend 5173 |
+| 📚 Project Hub | [project-hub](https://github.com/Maru3022/project-hub) | Архитектурная карта и документация проекта | — |
+
+## 🔄 Регистрация и Saga
+
+Создание пользователя затрагивает несколько независимых сервисов. Вместо общей транзакции между базами используется orchestration-based Saga: оркестратор выполняет шаги, получает ответы и при ошибке запускает компенсации для уже выполненных действий.
+
+```mermaid
+sequenceDiagram
+    participant Event as user.created
+    participant Saga as Saga Orchestrator
+    participant Notify as Notification
+    participant Cabinet as Cabinet / Training
+    participant Nutrition as Nutrition
+
+    Event->>Saga: start CREATE_PROGRAM
+    Saga->>Notify: send notification
+    Notify-->>Saga: result
+    Saga->>Cabinet: create cabinet
+    Cabinet-->>Saga: result
+    Saga->>Nutrition: calculate nutrition
+    Nutrition-->>Saga: result
+    alt all steps succeed
+        Saga->>Saga: mark COMPLETED
+    else a step fails
+        Saga->>Cabinet: compensate completed step
+        Saga->>Notify: compensate completed step
+        Saga->>Saga: mark COMPENSATED / FAILED
+    end
+```
+
+### Что важно в реализации
+
+- **Идемпотентность:** повторная доставка команды или события не должна повторно выполнять уже зафиксированный шаг.
+- **Transactional Outbox:** сервис сначала записывает событие в ту же транзакцию, что и бизнес-изменение, а отдельный процесс публикует его в Kafka.
+- **Компенсация:** бизнес-откат моделируется отдельными командами, а не ручной правкой нескольких баз.
+- **Timeout и retry:** долгие и неуспешные шаги обрабатываются контролируемо, а не оставляются навсегда в промежуточном состоянии.
+
+Подробности и границы конкретных flow описаны в [Saga-Orchestrator README](https://github.com/Maru3022/Saga-Orchestrator#readme) и README сервисов-участников.
+
+## 🧠 Инженерные практики и проверки
+
+| Практика | Где применяется |
 |---|---|
-| **Язык / платформа** | Java 17 / 21, Spring Boot 3.x |
-| **Микросервисы / инфраструктура** | Spring Cloud Gateway, Netflix Eureka (HA), Resilience4j (circuit breaker) |
-| **Асинхронность / интеграция** | Apache Kafka, Outbox Pattern, Saga Pattern (orchestration + compensation) |
-| **Данные** | PostgreSQL (Flyway), Redis (cache + state), Elasticsearch (full-text + kNN vector search) |
-| **AI / ML** | Spring AI, OpenAI Embeddings (1536-dim), GPT-4o-mini (RAG explanations), kNN semantic search |
-| **Безопасность** | JWT (JJWT), Spring Security, Trivy, OWASP Dependency-Check, CodeQL, CycloneDX SBOM |
-| **Observability** | Prometheus, Grafana, Loki + Promtail, Micrometer Tracing, Zipkin/Brave, Logstash JSON logging |
-| **Тестирование** | JUnit 5, Mockito, MockMvc, H2, embedded-redis, Awaitility, k6 (нагрузочное), PIT (mutation testing) |
-| **CI/CD** | GitHub Actions (8 независимых pipeline'ов), Checkstyle, JaCoCo |
-| **Контейнеризация / оркестрация** | Docker, Kubernetes, Kustomize (base/overlays: dev / staging / prod), HPA, PDB, NetworkPolicy |
-| **Документация API** | OpenAPI 3 / Swagger UI во всех бизнес-сервисах |
-| **Frontend** | React (демо-клиент для Recommendation Service: лента, выбор пользователя, карточки постов) |
+| API Gateway | Централизованная маршрутизация, JWT validation и общие edge-фильтры |
+| Service discovery | Eureka registry и Eureka clients |
+| Event-driven integration | Kafka topics между сервисами |
+| Saga orchestration | Последовательные шаги и компенсирующие операции |
+| Transactional Outbox | Надёжная публикация доменных событий |
+| Caching | Redis в сервисах, которым нужен быстрый доступ к данным/состоянию |
+| Search | Elasticsearch для текстового и векторного поиска |
+| Observability | Actuator, Micrometer, Prometheus, Grafana, tracing/logging по составу сервисов |
+| Delivery | Docker, Compose, Kubernetes manifests, Kustomize |
+| Quality & Security | GitHub Actions, тесты, security scans и dependency checks по workflow каждого репозитория |
+| Documentation CI | В project-hub проверяются структура README, Mermaid-диаграмма, локальные ссылки и баланс Markdown-блоков |
 
----
+<details>
+<summary><strong>Как проверить статус workflow</strong></summary>
 
-## 🚀 Быстрый старт
+Статусы меняются вместе с ветками и коммитами. Поэтому ориентируйтесь на последний запуск нужной ветки и конкретный commit SHA, а не на старые зелёные записи в истории.
 
-```bash
-# 1. Клонировать все сервисы
-git clone https://github.com/Maru3022/Eureka-server.git
+- [Training-Servive Actions](https://github.com/Maru3022/Training-Servive/actions)
+- [Training_Notification Actions](https://github.com/Maru3022/Training_Notification/actions)
+- [Training-Nutrition Actions](https://github.com/Maru3022/Training-Nutrition/actions)
+- [Trains-Service Actions](https://github.com/Maru3022/Trains-Service/actions)
+- [Recommendation-Service Actions](https://github.com/Maru3022/Recommendation-Service/actions)
+- [API_Gateway Actions](https://github.com/Maru3022/API_Gateway/actions)
+- [Eureka-server Actions](https://github.com/Maru3022/Eureka-server/actions)
+- [Saga-Orchestrator Actions](https://github.com/Maru3022/Saga-Orchestrator/actions)
+- [fitflow-local Actions](https://github.com/Maru3022/fitflow-local/actions)
+- [project-hub Actions](https://github.com/Maru3022/project-hub/actions)
+
+Зелёный CI подтверждает выполнение настроенных проверок для конкретного коммита; он не заменяет ручную проверку сценариев, review конфигурации и реальное production-развёртывание.
+
+</details>
+
+## ⚡ Быстрый локальный запуск
+
+Для полного локального сценария используйте [fitflow-local](https://github.com/Maru3022/fitflow-local). Его Compose-конфигурация использует соседние каталоги репозиториев, поэтому клонируйте проекты в одну общую папку.
+
+Пример структуры:
+
+```text
+FitFlow/
+├── fitflow-local/
+├── API_Gateway/
+├── Eureka-server/
+├── Saga-Orchestrator/
+├── Training-Servive/
+├── Trains-Service/
+├── Training-Nutrition/
+├── Training_Notification/
+└── Recommendation-Service/
+```
+
+### Windows / PowerShell
+
+```powershell
+git clone https://github.com/Maru3022/fitflow-local.git
 git clone https://github.com/Maru3022/API_Gateway.git
+git clone https://github.com/Maru3022/Eureka-server.git
 git clone https://github.com/Maru3022/Saga-Orchestrator.git
 git clone https://github.com/Maru3022/Training-Servive.git
 git clone https://github.com/Maru3022/Trains-Service.git
@@ -202,40 +211,23 @@ git clone https://github.com/Maru3022/Training-Nutrition.git
 git clone https://github.com/Maru3022/Training_Notification.git
 git clone https://github.com/Maru3022/Recommendation-Service.git
 
-# 2. Поднять инфраструктуру (Postgres, Redis, Kafka, Elasticsearch)
-#    — docker-compose описан в каждом сервисе индивидуально,
-#      Recommendation-Service дополнительно поднимает observability-стек:
-cd Recommendation-Service && docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
-
-# 3. Запустить сервисы в порядке: Eureka → API Gateway → бизнес-сервисы → Saga Orchestrator
-./mvnw spring-boot:run   # в каждом сервисе из его директории
+Set-Location fitflow-local
+.\start.ps1
+.\smoke-test.ps1
 ```
 
-Полезные точки входа после запуска:
-- Eureka Dashboard — `http://localhost:8761`
-- API Gateway health — `http://localhost:8075/actuator/health`
-- Swagger UI бизнес-сервисов — `http://localhost:<port>/swagger-ui/index.html`
-- Grafana (Recommendation Service) — `http://localhost:3000` (`admin`/`admin`)
+Подробности запуска, конфигурация .env и troubleshooting — в [README локального runtime](https://github.com/Maru3022/fitflow-local#readme).
 
-> Production-деплой каждого сервиса описан в его собственном `k8s/` каталоге и `DEPLOYMENT.md`.
+## 📚 Документация по компонентам
+
+Для каждого сервиса актуальные детали — endpoints, Kafka topics, переменные окружения, команды запуска и известные ограничения — находятся в его собственном README. Эта страница намеренно остаётся обзорной: она показывает, как компоненты связаны друг с другом, но не заменяет service-specific инструкции.
 
 ---
 
-## 📂 Репозитории проекта
+<div align="center">
 
-| # | Сервис | Ссылка |
-|---|---|---|
-| 1 | API Gateway | https://github.com/Maru3022/API_Gateway |
-| 2 | Eureka Server | https://github.com/Maru3022/Eureka-server |
-| 3 | Saga Orchestrator | https://github.com/Maru3022/Saga-Orchestrator |
-| 4 | Training Service | https://github.com/Maru3022/Training-Servive |
-| 5 | Trains Service | https://github.com/Maru3022/Trains-Service |
-| 6 | Nutrition Service | https://github.com/Maru3022/Training-Nutrition |
-| 7 | Notification Service | https://github.com/Maru3022/Training_Notification |
-| 8 | Recommendation Service | https://github.com/Maru3022/Recommendation-Service |
+**FitFlow — инженерный проект о том, как сервисы взаимодействуют, восстанавливаются и наблюдаются в распределённой системе.**
 
----
+<sub>Architecture map · microservices · event-driven workflows</sub>
 
-## 🎯 Зачем этот проект существует
-
-Это пет-проект, осознанно спроектированный как полигон для практик, которые в реальных компаниях редко доверяют разработчику без трек-рекорда: оркестрация саг, событийная согласованность, observability, DevSecOps-пайплайны, AI-поиск. Цель — не «ещё один CRUD», а демонстрация того, как проектируются и эксплуатируются распределённые системы, когда нужно думать про отказы, нагрузку и согласованность данных, а не только про happy path.
+</div>
