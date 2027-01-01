@@ -237,3 +237,21 @@ Set-Location fitflow-local
 <sub>Architecture map · microservices · event-driven workflows</sub>
 
 </div>
+
+
+## Актуальные версии сервисов
+
+Ниже приведены версии из `pom.xml` default branch каждого сервисного репозитория (состояние на 2 января 2027 года). Они не обязательно совпадают с версиями, закреплёнными для конкретного интеграционного прогона: для локального runtime точные commit SHA задаются в [runtime-manifest.json](https://github.com/Maru3022/fitflow-local/blob/main/runtime-manifest.json).
+
+| Репозиторий | Java | Spring Boot | Spring Cloud |
+|---|---:|---:|---:|
+| [API_Gateway](https://github.com/Maru3022/API_Gateway) | 21 | 4.1.4 | 2025.1.6 |
+| [Eureka-server](https://github.com/Maru3022/Eureka-server) | 21 | 3.5.14 | 2025.0.3 |
+| [Saga-Orchestrator](https://github.com/Maru3022/Saga-Orchestrator) | 17 | 4.1.4 | 2025.1.6 |
+| [Training-Servive](https://github.com/Maru3022/Training-Servive) | 17 | 4.1.4 | 2025.1.6 |
+| [Trains-Service](https://github.com/Maru3022/Trains-Service) | 21 | 4.1.4 | 2025.1.5 |
+| [Training-Nutrition](https://github.com/Maru3022/Training-Nutrition) | 21 | 4.1.4 | 2025.1.6 |
+| [Training_Notification](https://github.com/Maru3022/Training_Notification) | 17 | 4.0.10 | 2025.1.5 |
+| [Recommendation-Service](https://github.com/Maru3022/Recommendation-Service) | 21 | 4.1.4 | 2025.1.6 |
+
+Версии default branch проверяйте по соответствующим `pom.xml`. Не заменяйте ими runtime pins автоматически: интеграционный набор должен использовать согласованные commit SHA и проходить сквозные проверки регистрации, маршрутизации и бизнес-сценариев.
